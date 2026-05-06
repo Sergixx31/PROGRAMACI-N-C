@@ -1,0 +1,154 @@
+const
+    MAX_NODES: integer = 20;             {Maximum number of nodes}
+    SECTORS_PER_NODE: integer = 5;       {Number of sectors per node}
+    OVERLOAD_TOTAL: real = 500.0;        {Umbral sobrecarga total}
+    OVERLOAD_SECTOR: real = 150.0;       {Límite crítico}
+end const
+
+type
+    {Enum to represent sector types}
+    tSectorType = {INDUSTRY, RESIDENTIAL, TRANSPORT, SERVICES, SANITARY} 
+
+    tSectorData = record                 {Structure to represent a sector's data}
+        sector: tSectorType;             {Type of sector}
+        currentConsumption: real;        {Consumption in kW}
+    end record
+
+    tGridNode = record                   {Structure to represent a node info}
+        nodeName: string;                {Name of the node}
+        {Vector of sectors within the node}
+        sectorList: vector[SECTORS_PER_NODE] of tSectorData;
+    end record
+end type
+
+{Exercise 1: Suma de consumos de un nodo}
+function sumConsumption(node: tGridNode): real
+    var
+        i: integer;
+        total: real;
+    end var
+    total := 0.0;
+    for i := 1 to SECTORS_PER_NODE do
+        total := total + node.sectorList[i].currentConsumption;
+    end for
+    return total;
+end function
+
+{Exercise 2: Media de consumo de un nodo}
+function avgConsumption(node: tGridNode): real
+    return sumConsumption(node) / integerToReal(SECTORS_PER_NODE);
+end function
+
+{Exercise 3: Comprobación de sobrecarga}
+function isOverloaded(node: tGridNode): boolean
+    var
+        i: integer;
+        overloaded: boolean;
+    end var
+    overloaded := false;
+    if sumConsumption(node) > OVERLOAD_TOTAL then
+        overloaded := true;
+    else
+        for i := 1 to SECTORS_PER_NODE do
+            if node.sectorList[i].currentConsumption > OVERLOAD_SECTOR then
+                overloaded := true;
+            end if
+        end for
+    end if
+    return overloaded;
+end function
+
+{Exercise 4: Consumo por sector concreto}
+function consumptionPerSector(node: tGridNode, sector: tSectorType): real
+    var
+        i: integer;
+        cons: real;
+    end var
+    cons := 0.0;
+    for i := 1 to SECTORS_PER_NODE do
+        if node.sectorList[i].sector = sector then
+            cons := node.sectorList[i].currentConsumption;
+        end if
+    end for
+    return cons;
+end function
+
+{Exercise 7: Traducción de enumerado a cadena}
+function getSectorName(sector: tSectorType): string
+    var
+        name: string;
+    end var
+    case sector of
+        INDUSTRY:
+            name := "INDUSTRY";
+        RESIDENTIAL: 
+            name := "RESIDENTIAL";
+        TRANSPORT:   
+            name := "TRANSPORT";
+        SERVICES:    
+            name := "SERVICES";
+        SANITARY:    
+            name := "SANITARY";
+    end case
+    return name;
+end function
+
+algorithm UOCSmartGridManagement
+    var
+        nodes: vector[MAX_NODES] of tGridNode;  {Array for nodes data}
+        nodeCount: integer;                      {Number of loaded nodes}
+        isRead: boolean;                         {Result of reading}
+        i: integer;
+        filename: string;                        {Name of file to read}
+        selectedSector: tSectorType;             {Sector seleccionado}
+        sectorInt: integer;                      {Entrada de usuario}
+        totalSectorCons: real;                   {Consumo total sector}
+        avg: real;
+        overloaded: boolean;
+    end var
+
+    writeString("--- Smart Grid Management System (PR2) ---");
+    writeString("LOAD DATA FROM FILE. ENTER FILE NAME >> ");
+    filename := readString();
+
+    loadGridDataFromFile(filename, nodes, nodeCount, isRead);
+
+    if isRead then
+        {Exercise 5: Validación del sector}
+        repeat
+            writeString("SELECT SECTOR (1-INDUSTRY, 2-RESIDENTIAL, 3-TRANSPORT, 4-SERVICES, 5-SANITARY)");
+            writeString(">> ");
+            sectorInt := readInteger();
+            if (sectorInt < 1) or (sectorInt > 5) then
+                writeString("INVALID DATA, TRY AGAIN!");
+            end if
+        until (sectorInt >= 1) and (sectorInt <= 5);
+
+        selectedSector := integerToEnum(tSectorType, sectorInt);
+        totalSectorCons := 0.0;
+
+        {Exercise 6: Procesamiento y salida}
+        writeString("NODE_NAME AVG_CONS OVERLOADED (1-TRUE, 0-FALSE)");
+        writeString("--------------------------------------------------");
+
+        for i := 1 to nodeCount do
+            avg := avgConsumption(nodes[i]);
+            overloaded := isOverloaded(nodes[i]);
+            totalSectorCons := totalSectorCons + consumptionPerSector(nodes[i], selectedSector);
+
+            writeString(nodes[i].nodeName);
+            writeReal(avg);
+            if overloaded then
+                writeInteger(1);
+            else
+                writeInteger(0);
+            end if
+        end for
+
+        {Salida final Ejercicio 7}
+        writeString("Total consumption sector " + getSectorName(selectedSector) + " = " + realToString(totalSectorCons) + " kW");
+    else
+        writeString("UNABLE TO LOAD GRID DATA");
+    end if
+
+end algorithm
